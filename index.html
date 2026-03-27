@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>提姆利神功 - The Magic Noodle Shop</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #2c3e50; font-family: "Microsoft JhengHei", sans-serif; overflow: hidden; }
+        canvas { display: block; margin: 0 auto; }
+    </style>
+</head>
+<body>
+
+<script>
+// --- 語料庫與遊戲設定 ---
+const GAME_DATA = {
+    levels: [
+        { title: "Appetizers (A1)", bg: "#e67e22", items: [
+            { q: "我吃麵條。", d: "喝", trans: "I eat noodles." },
+            { q: "他喝茶。", d: "吃", trans: "He drinks tea." },
+            { q: "妹妹喜歡蘋果。", d: "看", trans: "Sister likes apples." },
+            { q: "這是包子。", d: "那", trans: "This is a bun." },
+            { q: "我不喝咖啡。", d: "想", trans: "I don't drink coffee." },
+            { q: "你吃什麼？", d: "誰", trans: "What do you eat?" },
+            { q: "米飯很好吃。", d: "嗎", trans: "Rice is delicious." },
+            { q: "媽媽買水果。", d: "賣", trans: "Mom buys fruit." },
+            { q: "爸爸喝水。", d: "吃", trans: "Dad drinks water." },
+            { q: "奶茶太甜了。", d: "苦", trans: "Milk tea is sweet." }
+        ]},
+        { title: "Main Course (A1+)", bg: "#d35400", items: [
+            { q: "我想吃炒飯。", d: "去", trans: "Want fried rice." },
+            { q: "給我一碗麵。", d: "一個", trans: "Give me a bowl." },
+            { q: "我要兩杯茶。", d: "二杯", trans: "Two cups of tea." },
+            { q: "你要幾個包子？", d: "多少", trans: "How many buns?" },
+            { q: "商店有麵包嗎？", d: "不", trans: "Any bread in shop?" },
+            { q: "我去買菜。", d: "在", trans: "Going for groceries." },
+            { q: "一個蘋果三塊錢。", d: "元", trans: "Apple is $3." },
+            { q: "我想喝冰水。", d: "熱", trans: "Want ice water." },
+            { q: "這個多少錢？", d: "什麼", trans: "How much?" },
+            { q: "弟弟不喜歡吃肉。", d: "喝", trans: "Brother dislikes meat." }
+        ]},
+        { title: "Specials (A2)", bg: "#c0392b", items: [
+            { q: "今天早上我吃麵包。", d: "晚上", trans: "Ate bread morning." },
+            { q: "我們去吃飯吧？", d: "嗎", trans: "Shall we eat?" },
+            { q: "你在哪兒吃飯？", d: "哪國", trans: "Where do you eat?" },
+            { q: "我在喝奶茶。", d: "也", trans: "I'm drinking tea." },
+            { q: "這個菜有一點兒辣。", d: "一點兒", trans: "A bit spicy." },
+            { q: "媽媽做的飯很好吃。", d: "得", trans: "Mom's cooking is good." },
+            { q: "我會做中國菜。", d: "能", trans: "I can cook Chinese." },
+            { q: "你吃飽了嗎？", d: "好", trans: "Full?" },
+            { q: "明天跟我一起吃飯吧。", d: "和", trans: "Eat with me tmr." },
+            { q: "我最喜歡西瓜。", d: "更", trans: "Like watermelon most." }
+        ]},
+        { title: "Master Chef (A2+)", bg: "#7f8c8d", items: [
+            { q: "你覺得這個菜怎麼樣？", d: "", trans: "How's the dish?" },
+            { q: "我吃完了。", d: "好", trans: "Finished eating." },
+            { q: "熱茶對身體更好。", d: "很", trans: "Hot tea is better." },
+            { q: "別放太多鹽。", d: "不", trans: "Not too much salt." },
+            { q: "今天太熱了，我想喝啤酒。", d: "", trans: "Hot, want beer." },
+            { q: "你點好菜了嗎？", d: "完", trans: "Finished ordering?" },
+            { q: "蘋果比香蕉貴。", d: "很", trans: "Apple > Banana." },
+            { q: "這裡的炒飯不錯。", d: "對", trans: "Rice here is good." },
+            { q: "我又餓又渴。", d: "也", trans: "Hungry and thirsty." },
+            { q: "請你嚐一嚐。", d: "看看", trans: "Please taste." }
+        ]}
+    ]
+};
+
+class MainScene extends Phaser.Scene {
+    constructor() {
+        super('MainScene');
+        this.currentLevelIdx = 0;
+        this.currentQuestionIdx = 0;
+        this.score = 0;
+        this.userInput = [];
+    }
+
+    preload() {
+        // 使用 Graphics 生成極簡 Pixel 資源
+        let graphics = this.make.graphics({x: 0, y: 0, add: false});
+        
+        // 麵碗 🍜
+        graphics.fillStyle(0xf1c40f, 1);
+        graphics.fillCircle(32, 32, 30);
+        graphics.fillStyle(0xffffff, 1);
+        graphics.fillCircle(32, 20, 25);
+        graphics.generateTexture('bowl', 64, 64);
+        
+        // 食材塊 (Sủi cảo 風格)
+        graphics.clear();
+        graphics.fillStyle(0xffffff, 1);
+        graphics.fillRoundedRect(0, 0, 100, 50, 10);
+        graphics.lineStyle(2, 0x34495e, 1);
+        graphics.strokeRoundedRect(0, 0, 100, 50, 10);
+        graphics.generateTexture('ingredient', 100, 50);
+    }
+
+    create() {
+        this.setupUI();
+        this.loadQuestion();
+    }
+
+    setupUI() {
+        const { width, height } = this.scale;
+        
+        // 背景顏色
+        this.bgRect = this.add.rectangle(width/2, height/2, width, height, 0xe67e22).setOrigin(0.5);
+        
+        // 店鋪名稱與等級
+        this.titleText = this.add.text(width/2, 50, '提姆利神功 Magic Noodle Shop', { 
+            fontSize: '28px', color: '#fff', fontWeight: 'bold' 
+        }).setOrigin(0.5);
+        
+        this.levelLabel = this.add.text(width/2, 90, '', { fontSize: '20px', color: '#f1c40f' }).setOrigin(0.5);
+
+        // 麵碗區域
+        this.bowl = this.add.image(width/2, height - 150, 'bowl').setScale(2.5);
+        
+        // 當前輸入的句子顯示
+        this.sentenceDisplay = this.add.text(width/2, height - 280, '', { 
+            fontSize: '32px', color: '#fff', backgroundColor: '#00000055', padding: 10 
+        }).setOrigin(0.5);
+
+        // 客戶需求 (中文 + 翻譯)
+        this.demandText = this.add.text(width/2, 180, '', { fontSize: '24px', color: '#fff', align: 'center' }).setOrigin(0.5);
+    }
+
+    loadQuestion() {
+        this.userInput = [];
+        this.sentenceDisplay.setText('');
+        const levelData = GAME_DATA.levels[this.currentLevelIdx];
+        const qData = levelData.items[this.currentQuestionIdx];
+        
+        this.bgRect.setFillStyle(Phaser.Display.Color.HexStringToColor(levelData.bg).color);
+        this.levelLabel.setText(`Level: ${levelData.title} (${this.currentQuestionIdx+1}/10)`);
+        this.demandText.setText(`顧客想要：\n"${qData.trans}"`);
+
+        // 準備食材 (字詞)
+        let words = this.splitChinese(qData.q);
+        this.correctOrder = [...words];
+        
+        // 加入干擾項 (如果有)
+        if (qData.d) words.push(qData.d);
+        
+        // 洗牌
+        words = Phaser.Utils.Array.Shuffle(words);
+        this.createIngredientButtons(words);
+    }
+
+    splitChinese(str) {
+        // 簡單分割：標點符號去掉，保留中文字
+        return str.replace(/[。？！，]/g, '').split('');
+    }
+
+    createIngredientButtons(words) {
+        if (this.ingredientGroup) this.ingredientGroup.clear(true, true);
+        this.ingredientGroup = this.add.group();
+        
+        const startX = 60;
+        const spacing = 110;
+        const rowMax = Math.floor((this.scale.width - 40) / spacing);
+
+        words.forEach((word, index) => {
+            const x = startX + (index % rowMax) * spacing;
+            const y = 350 + Math.floor(index / rowMax) * 70;
+
+            const container = this.add.container(x, y);
+            const bg = this.add.image(0, 0, 'ingredient').setInteractive();
+            const txt = this.add.text(0, 0, word, { fontSize: '24px', color: '#2c3e50' }).setOrigin(0.5);
+            
+            container.add([bg, txt]);
+            
+            bg.on('pointerdown', () => this.handleWordClick(word, container));
+            this.ingredientGroup.add(container);
+        });
+    }
+
+    handleWordClick(word, container) {
+        const nextTarget = this.correctOrder[this.userInput.length];
+
+        if (word === nextTarget) {
+            // 正確點擊
+            this.userInput.push(word);
+            this.sentenceDisplay.setText(this.userInput.join(''));
+            this.speak(word);
+            
+            // 飛入碗中的動畫
+            this.tweens.add({
+                targets: container,
+                x: this.bowl.x,
+                y: this.bowl.y - 50,
+                alpha: 0,
+                scale: 0.5,
+                duration: 500,
+                onComplete: () => {
+                    if (this.userInput.length === this.correctOrder.length) {
+                        this.finishQuestion();
+                    }
+                }
+            });
+        } else {
+            // 點錯順序或點到干擾項
+            this.cameras.main.shake(200, 0.01);
+            this.tweens.add({
+                targets: container,
+                x: container.x + 10,
+                yoyo: true,
+                duration: 50,
+                repeat: 3
+            });
+        }
+    }
+
+    finishQuestion() {
+        // 完成一題
+        this.score += 10;
+        this.demandText.setText("🍜 太棒了！上菜囉！");
+        
+        this.time.delayedCall(1500, () => {
+            this.currentQuestionIdx++;
+            if (this.currentQuestionIdx >= 10) {
+                this.currentQuestionIdx = 0;
+                this.currentLevelIdx++;
+                if (this.currentLevelIdx >= GAME_DATA.levels.length) {
+                    this.showGameOver();
+                    return;
+                }
+            }
+            this.loadQuestion();
+        });
+    }
+
+    speak(text) {
+        if ('speechSynthesis' in window) {
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'zh-TW';
+            msg.rate = 0.9;
+            window.speechSynthesis.speak(msg);
+        }
+    }
+
+    showGameOver() {
+        this.add.rectangle(this.scale.width/2, this.scale.height/2, 400, 200, 0x000000, 0.8);
+        this.add.text(this.scale.width/2, this.scale.height/2, `恭喜成為：神廚！\n總分：${this.score}`, {
+            fontSize: '32px', color: '#fff', align: 'center'
+        }).setOrigin(0.5);
+    }
+}
+
+const config = {
+    type: Phaser.AUTO,
+    width: 450,
+    height: 800,
+    backgroundColor: '#2c3e50',
+    parent: 'game-container',
+    scene: MainScene,
+    scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+    }
+};
+
+const game = new Phaser.Game(config);
+</script>
+</body>
+</html>
